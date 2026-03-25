@@ -1,0 +1,796 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Video Downloader</title>
+    <style>
+        :root {
+            --bg-color: #0d0f12;
+            --surface-color: #1a1e24;
+            --primary-color: #3b82f6;
+            --primary-hover: #2563eb;
+            --text-primary: #f8fafc;
+            --text-secondary: #94a3b8;
+            --error-color: #ef4444;
+            --success-color: #22c55e;
+            --border-color: #2e3440;
+            --font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: var(--font-family);
+            background-color: var(--bg-color);
+            color: var(--text-primary);
+            line-height: 1.6;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 2rem 1rem;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 600px;
+            display: flex;
+            flex-direction: column;
+            gap: 1.5rem;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 1rem;
+        }
+
+        h1 {
+            font-size: 2.5rem;
+            font-weight: 700;
+            margin-bottom: 0.5rem;
+            background: linear-gradient(135deg, #60a5fa, #3b82f6);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        p.subtitle {
+            color: var(--text-secondary);
+            font-size: 1rem;
+        }
+
+        .disclaimer {
+            background-color: rgba(239, 68, 68, 0.1);
+            border-left: 4px solid var(--error-color);
+            padding: 1rem;
+            border-radius: 4px;
+            font-size: 0.875rem;
+            color: #fca5a5;
+            margin-bottom: 1rem;
+        }
+
+        .card {
+            background-color: var(--surface-color);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 1.5rem;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+        }
+
+        .input-group {
+            display: flex;
+            flex-direction: column;
+            gap: 0.75rem;
+        }
+
+        label {
+            font-size: 0.875rem;
+            font-weight: 500;
+            color: var(--text-secondary);
+        }
+
+        input[type="url"] {
+            width: 100%;
+            padding: 0.875rem 1rem;
+            border-radius: 8px;
+            border: 1px solid var(--border-color);
+            background-color: rgba(0, 0, 0, 0.2);
+            color: var(--text-primary);
+            font-size: 1rem;
+            transition: border-color 0.3s ease, box-shadow 0.3s ease;
+        }
+
+        input[type="url"]:focus {
+            outline: none;
+            border-color: var(--primary-color);
+            box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.2);
+        }
+
+        /* Animated Outlined Button */
+        .btn-outline {
+            position: relative;
+            display: inline-flex;
+            justify-content: center;
+            align-items: center;
+            gap: 0.5rem;
+            padding: 0.75rem 1.5rem;
+            font-size: 1rem;
+            font-weight: 600;
+            color: var(--primary-color);
+            background: transparent;
+            border: 2px solid var(--primary-color);
+            border-radius: 8px;
+            cursor: pointer;
+            overflow: hidden;
+            transition: color 0.3s ease, border-color 0.3s ease, transform 0.1s ease;
+            z-index: 1;
+        }
+
+        .btn-outline::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background-color: var(--primary-color);
+            transition: left 0.3s ease;
+            z-index: -1;
+        }
+
+        .btn-outline:hover::before {
+            left: 0;
+        }
+
+        .btn-outline:hover {
+            color: #fff;
+        }
+
+        .btn-outline:active {
+            transform: scale(0.98);
+        }
+        
+        .btn-outline:disabled {
+            border-color: var(--text-secondary);
+            color: var(--text-secondary);
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .btn-outline:disabled::before {
+            display: none;
+        }
+        
+        .btn-secondary {
+            border-color: var(--text-secondary);
+            color: var(--text-secondary);
+        }
+        
+        .btn-secondary::before {
+            background-color: var(--text-secondary);
+        }
+        
+        .btn-secondary:hover {
+            color: #fff;
+        }
+
+        .btn-danger {
+            border-color: var(--error-color);
+            color: var(--error-color);
+        }
+
+        .btn-danger::before {
+            background-color: var(--error-color);
+        }
+
+        /* Loading */
+        .loader-container {
+            display: none;
+            justify-content: center;
+            align-items: center;
+            padding: 2rem 0;
+        }
+
+        .loader {
+            width: 40px;
+            height: 40px;
+            border: 3px solid rgba(59, 130, 246, 0.3);
+            border-radius: 50%;
+            border-top-color: var(--primary-color);
+            animation: spin 1s ease-in-out infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        /* Result Area */
+        .result-area {
+            display: none;
+            flex-direction: column;
+            gap: 1.5rem;
+            margin-top: 1.5rem;
+            animation: fadeIn 0.5s ease;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .preview-container {
+            width: 100%;
+            border-radius: 8px;
+            overflow: hidden;
+            background-color: #000;
+            aspect-ratio: 16 / 9;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        video, audio {
+            width: 100%;
+            max-height: 100%;
+            outline: none;
+        }
+
+        .file-info {
+            background-color: rgba(0, 0, 0, 0.2);
+            padding: 1rem;
+            border-radius: 8px;
+            border: 1px solid var(--border-color);
+        }
+
+        .file-info-item {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 0.5rem;
+        }
+
+        .file-info-item:last-child {
+            margin-bottom: 0;
+        }
+
+        .file-info-label {
+            color: var(--text-secondary);
+            font-size: 0.875rem;
+        }
+
+        .file-info-value {
+            font-weight: 500;
+            font-size: 0.875rem;
+            word-break: break-all;
+            text-align: right;
+            max-width: 70%;
+        }
+
+        .action-buttons {
+            display: flex;
+            gap: 1rem;
+            flex-wrap: wrap;
+        }
+
+        .action-buttons > button, .action-buttons > a {
+            flex: 1;
+            min-width: 120px;
+        }
+
+        /* History */
+        .history-section {
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+        }
+
+        .history-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid var(--border-color);
+            padding-bottom: 0.75rem;
+        }
+
+        .history-title {
+            font-size: 1.25rem;
+            font-weight: 600;
+        }
+
+        .history-list {
+            display: flex;
+            flex-direction: column;
+            gap: 0.75rem;
+            max-height: 300px;
+            overflow-y: auto;
+            padding-right: 0.5rem;
+        }
+
+        /* Custom Scrollbar */
+        .history-list::-webkit-scrollbar {
+            width: 6px;
+        }
+        .history-list::-webkit-scrollbar-track {
+            background: rgba(0, 0, 0, 0.1);
+            border-radius: 4px;
+        }
+        .history-list::-webkit-scrollbar-thumb {
+            background: var(--border-color);
+            border-radius: 4px;
+        }
+
+        .history-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 1rem;
+            background-color: rgba(0, 0, 0, 0.2);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            transition: background-color 0.2s ease;
+            gap: 1rem;
+        }
+        
+        .history-item:hover {
+            background-color: rgba(255, 255, 255, 0.03);
+        }
+
+        .history-info {
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            flex: 1;
+        }
+
+        .history-filename {
+            font-weight: 500;
+            font-size: 0.875rem;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            margin-bottom: 0.25rem;
+        }
+
+        .history-meta {
+            font-size: 0.75rem;
+            color: var(--text-secondary);
+        }
+
+        .history-actions {
+            display: flex;
+            gap: 0.5rem;
+        }
+        
+        .history-actions button {
+            padding: 0.4rem 0.8rem;
+            font-size: 0.75rem;
+        }
+
+        .alert {
+            padding: 1rem;
+            border-radius: 8px;
+            margin-top: 1rem;
+            display: none;
+            font-size: 0.875rem;
+        }
+
+        .alert.error {
+            background-color: rgba(239, 68, 68, 0.1);
+            border: 1px solid var(--error-color);
+            color: #fca5a5;
+            display: block;
+        }
+
+        .alert.success {
+            background-color: rgba(34, 197, 94, 0.1);
+            border: 1px solid var(--success-color);
+            color: #86efac;
+            display: block;
+        }
+
+        .empty-history {
+            text-align: center;
+            color: var(--text-secondary);
+            font-size: 0.875rem;
+            padding: 2rem 0;
+            display: none;
+        }
+        
+        /* Utility */
+        .hidden { display: none !important; }
+        
+        @media (max-width: 480px) {
+            .action-buttons {
+                flex-direction: column;
+            }
+            .history-item {
+                flex-direction: column;
+                align-items: flex-start;
+            }
+            .history-actions {
+                width: 100%;
+                justify-content: flex-end;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>Video Downloader</h1>
+            <p class="subtitle">download youtube , instagram , facebook videos</p>
+        </header>
+
+        <div class="disclaimer">
+            <strong>Disclaimer:</strong> You must only download content that you own, have explicitly been authorized to download, or that is public domain. Unauthorized downloading of copyrighted material is prohibited.
+        </div>
+
+        <div class="card">
+            <form id="urlForm" class="input-group">
+                <label for="mediaUrl">Paste direct media URL (.mp4, .webm, .mov, .mp3)</label>
+                <input type="url" id="mediaUrl" placeholder="https://example.com/video.mp4" required autocomplete="off">
+                <button type="submit" class="btn-outline" id="processBtn">Process URL</button>
+            </form>
+
+            <div id="alertBox" class="alert hidden"></div>
+
+            <div class="loader-container" id="loader">
+                <div class="loader"></div>
+            </div>
+
+            <div class="result-area" id="resultArea">
+                <div class="preview-container" id="previewContainer">
+                    <!-- Video/Audio element will be injected here -->
+                </div>
+
+                <div class="file-info">
+                    <div class="file-info-item">
+                        <span class="file-info-label">Filename:</span>
+                        <span class="file-info-value" id="infoFilename">-</span>
+                    </div>
+                    <div class="file-info-item">
+                        <span class="file-info-label">Type:</span>
+                        <span class="file-info-value" id="infoType">-</span>
+                    </div>
+                    <div class="file-info-item">
+                        <span class="file-info-label">Estimated Size:</span>
+                        <span class="file-info-value" id="infoSize">-</span>
+                    </div>
+                </div>
+
+                <div class="action-buttons">
+                    <button class="btn-outline" id="downloadBtn">Download Media</button>
+                    <button class="btn-outline btn-secondary" id="copyLinkBtn">Copy Link</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="card history-section">
+            <div class="history-header">
+                <h2 class="history-title">History</h2>
+                <button class="btn-outline btn-danger" id="clearHistoryBtn" style="padding: 0.4rem 0.8rem; font-size: 0.75rem;">Clear All</button>
+            </div>
+            
+            <div id="emptyHistory" class="empty-history">
+                No recent downloads.
+            </div>
+
+            <div class="history-list" id="historyList">
+                <!-- History items will be injected here -->
+            </div>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            // Elements
+            const form = document.getElementById('urlForm');
+            const urlInput = document.getElementById('mediaUrl');
+            const processBtn = document.getElementById('processBtn');
+            const loader = document.getElementById('loader');
+            const resultArea = document.getElementById('resultArea');
+            const previewContainer = document.getElementById('previewContainer');
+            const infoFilename = document.getElementById('infoFilename');
+            const infoType = document.getElementById('infoType');
+            const infoSize = document.getElementById('infoSize');
+            const downloadBtn = document.getElementById('downloadBtn');
+            const copyLinkBtn = document.getElementById('copyLinkBtn');
+            const alertBox = document.getElementById('alertBox');
+            const historyList = document.getElementById('historyList');
+            const emptyHistory = document.getElementById('emptyHistory');
+            const clearHistoryBtn = document.getElementById('clearHistoryBtn');
+
+            // State
+            let currentMedia = null;
+            let history = JSON.parse(localStorage.getItem('directdl_history')) || [];
+
+            // Blocked domains for validation
+            const blockedDomains = [
+                'youtube.com', 'youtu.be',
+                'instagram.com', 'ig.me',
+                'facebook.com', 'fb.watch', 'fb.me',
+                'tiktok.com', 'vimeo.com',
+                'twitter.com', 'x.com',
+                'snapchat.com', 'twitch.tv'
+            ];
+
+            // Allowed extensions
+            const allowedExtensions = ['.mp4', '.webm', '.mov', '.mp3', '.m4a', '.ogg', '.wav'];
+
+            // Initialize UI
+            renderHistory();
+
+            // Utils
+            const showAlert = (message, type = 'error') => {
+                alertBox.textContent = message;
+                alertBox.className = `alert ${type}`;
+                setTimeout(() => {
+                    alertBox.className = 'alert hidden';
+                }, 5000);
+            };
+
+            const hideAlert = () => {
+                alertBox.className = 'alert hidden';
+            };
+
+            const formatBytes = (bytes, decimals = 2) => {
+                if (!+bytes) return 'Unknown Size';
+                const k = 1024;
+                const dm = decimals < 0 ? 0 : decimals;
+                const sizes = ['Bytes', 'KB', 'MB', 'GB', 'TB'];
+                const i = Math.floor(Math.log(bytes) / Math.log(k));
+                return `${parseFloat((bytes / Math.pow(k, i)).toFixed(dm))} ${sizes[i]}`;
+            };
+
+            const getFilenameFromUrl = (url) => {
+                try {
+                    const urlObj = new URL(url);
+                    const pathname = urlObj.pathname;
+                    const filename = pathname.split('/').pop();
+                    return filename ? decodeURIComponent(filename) : 'media_file';
+                } catch {
+                    return 'media_file';
+                }
+            };
+            
+            const triggerDownload = (url, filename) => {
+                // Using anchor tag download approach
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = filename;
+                a.target = '_blank';
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                
+                // Add to history
+                addToHistory({
+                    url,
+                    filename,
+                    date: new Date().toISOString(),
+                    type: currentMedia?.type || 'Unknown'
+                });
+                
+                showAlert('Download started. The file should open or download depending on your browser settings.', 'success');
+            };
+
+            // History management
+            const addToHistory = (item) => {
+                // Remove existing if URL matches to update it to top
+                history = history.filter(h => h.url !== item.url);
+                history.unshift(item);
+                
+                // Keep only last 20
+                if (history.length > 20) {
+                    history = history.slice(0, 20);
+                }
+                
+                saveHistory();
+                renderHistory();
+            };
+
+            const saveHistory = () => {
+                localStorage.setItem('directdl_history', JSON.stringify(history));
+            };
+
+            function renderHistory() {
+                historyList.innerHTML = '';
+                
+                if (history.length === 0) {
+                    emptyHistory.style.display = 'block';
+                    clearHistoryBtn.style.display = 'none';
+                    return;
+                }
+                
+                emptyHistory.style.display = 'none';
+                clearHistoryBtn.style.display = 'inline-flex';
+                
+                history.forEach((item, index) => {
+                    const date = new Date(item.date).toLocaleDateString(undefined, {
+                        month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'
+                    });
+                    
+                    const el = document.createElement('div');
+                    el.className = 'history-item';
+                    el.innerHTML = `
+                        <div class="history-info">
+                            <span class="history-filename" title="${item.filename}">${item.filename}</span>
+                            <span class="history-meta">${date} • ${item.type}</span>
+                        </div>
+                        <div class="history-actions">
+                            <button class="btn-outline history-dl-btn" data-url="${item.url}" data-filename="${item.filename}">Download</button>
+                        </div>
+                    `;
+                    historyList.appendChild(el);
+                });
+                
+                // Add listeners to history buttons
+                document.querySelectorAll('.history-dl-btn').forEach(btn => {
+                    btn.addEventListener('click', (e) => {
+                        triggerDownload(e.target.dataset.url, e.target.dataset.filename);
+                    });
+                });
+            }
+
+            clearHistoryBtn.addEventListener('click', () => {
+                if(confirm('Are you sure you want to clear your download history?')) {
+                    history = [];
+                    saveHistory();
+                    renderHistory();
+                }
+            });
+
+            // Process URL
+            form.addEventListener('submit', async (e) => {
+                e.preventDefault();
+                hideAlert();
+                
+                const url = urlInput.value.trim();
+                
+                if (!url) {
+                    showAlert('Please enter a valid URL.');
+                    return;
+                }
+                
+                let urlObj;
+                try {
+                    urlObj = new URL(url);
+                } catch {
+                    showAlert('Invalid URL format. Make sure it includes http:// or https://');
+                    return;
+                }
+
+                // Domain check
+                const hostname = urlObj.hostname.toLowerCase();
+                const isBlocked = blockedDomains.some(domain => hostname.includes(domain));
+                
+                if (isBlocked) {
+                    showAlert('Downloading from restricted or copyrighted platforms (like YouTube, Instagram, Facebook, etc.) is strictly prohibited and unsupported.');
+                    return;
+                }
+
+                // Extension Check (rough heuristic)
+                const pathname = urlObj.pathname.toLowerCase();
+                const hasValidExtension = allowedExtensions.some(ext => pathname.endsWith(ext));
+                
+                processBtn.disabled = true;
+                processBtn.textContent = 'Checking...';
+                loader.style.display = 'flex';
+                resultArea.style.display = 'none';
+                currentMedia = null;
+                
+                try {
+                    let contentType = '';
+                    let contentLength = '';
+                    
+                    try {
+                        const response = await fetch(url, { method: 'HEAD' });
+                        if (response.ok) {
+                            contentType = response.headers.get('content-type') || '';
+                            contentLength = response.headers.get('content-length') || '';
+                        }
+                    } catch (fetchErr) {
+                        console.warn("CORS or network error fetching HEAD, falling back to URL heuristics", fetchErr);
+                        if (!hasValidExtension) {
+                            throw new Error('Could not verify direct media file. The URL might not point to a direct media asset, or the server blocked verification (CORS).');
+                        }
+                    }
+
+                    if (contentType && !contentType.startsWith('video/') && !contentType.startsWith('audio/') && !contentType.startsWith('application/octet-stream')) {
+                         throw new Error(`The URL points to unsupported content (${contentType}). Only direct video or audio files are allowed.`);
+                    }
+
+                    if (!contentType) {
+                        if (pathname.endsWith('.mp3') || pathname.endsWith('.m4a') || pathname.endsWith('.wav') || pathname.endsWith('.ogg')) {
+                            contentType = 'audio/mpeg'; // Generic guess
+                        } else {
+                            contentType = 'video/mp4'; // Generic guess
+                        }
+                    }
+
+                    const filename = getFilenameFromUrl(url) || 'downloaded_media' + (contentType.startsWith('audio') ? '.mp3' : '.mp4');
+                    
+                    currentMedia = {
+                        url,
+                        filename,
+                        type: contentType || 'Unknown Media',
+                        size: contentLength ? parseInt(contentLength, 10) : null,
+                        isVideo: contentType.startsWith('video/') || allowedExtensions.slice(0, 3).some(ext => pathname.endsWith(ext))
+                    };
+
+                    // Update UI
+                    infoFilename.textContent = currentMedia.filename;
+                    infoFilename.title = currentMedia.filename;
+                    infoType.textContent = currentMedia.type;
+                    infoSize.textContent = formatBytes(currentMedia.size);
+
+                    // Setup Preview
+                    previewContainer.innerHTML = '';
+                    if (currentMedia.isVideo) {
+                        const video = document.createElement('video');
+                        video.controls = true;
+                        video.src = url;
+                        previewContainer.appendChild(video);
+                    } else {
+                        const audio = document.createElement('audio');
+                        audio.controls = true;
+                        audio.src = url;
+                        
+                        const bg = document.createElement('div');
+                        bg.style.width = '100%';
+                        bg.style.height = '100%';
+                        bg.style.background = 'linear-gradient(45deg, #1e293b, #0f172a)';
+                        bg.style.display = 'flex';
+                        bg.style.flexDirection = 'column';
+                        bg.style.justifyContent = 'center';
+                        bg.style.alignItems = 'center';
+                        
+                        const icon = document.createElement('div');
+                        icon.innerHTML = `<svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:var(--primary-color);margin-bottom:1rem;"><path d="M9 18V5l12-2v13"></path><circle cx="6" cy="18" r="3"></circle><circle cx="18" cy="16" r="3"></circle></svg>`;
+                        
+                        bg.appendChild(icon);
+                        bg.appendChild(audio);
+                        previewContainer.appendChild(bg);
+                    }
+
+                    // Show result
+                    loader.style.display = 'none';
+                    resultArea.style.display = 'flex';
+
+                } catch (err) {
+                    loader.style.display = 'none';
+                    showAlert(err.message || 'Failed to process URL.');
+                } finally {
+                    processBtn.disabled = false;
+                    processBtn.textContent = 'Process URL';
+                }
+            });
+
+            // Action Buttons
+            downloadBtn.addEventListener('click', () => {
+                if(currentMedia) {
+                    triggerDownload(currentMedia.url, currentMedia.filename);
+                }
+            });
+
+            copyLinkBtn.addEventListener('click', () => {
+                if(currentMedia) {
+                    navigator.clipboard.writeText(currentMedia.url).then(() => {
+                        const originalText = copyLinkBtn.textContent;
+                        copyLinkBtn.textContent = 'Copied!';
+                        setTimeout(() => {
+                            copyLinkBtn.textContent = originalText;
+                        }, 2000);
+                    }).catch(() => {
+                        showAlert('Failed to copy link to clipboard.');
+                    });
+                }
+            });
+        });
+    </script>
+</body>
+</html>
